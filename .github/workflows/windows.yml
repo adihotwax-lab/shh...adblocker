@@ -1,0 +1,34 @@
+name: Windows
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - shell: bash
+        run: ./build.sh
+      - name: Install, use and uninstall on this machine
+        shell: pwsh
+        run: ./test/windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Shh-Setup
+          path: dist/*.exe

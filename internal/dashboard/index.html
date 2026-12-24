@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shh</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f2;--card:#fff;--ink:#1b211d;--dim:#5d675f;--line:#dfe3dc;--on:#1f7a4d;--off:#a8480f;--onink:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#141815;--card:#1d231f;--ink:#e9eee9;--dim:#9aa69d;--line:#303832;--on:#58c48c;--off:#f0935a;--onink:#0f1511}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:32px 20px 64px;display:grid;gap:20px}
+h1{font-size:28px;line-height:1.2;margin:0;font-weight:600}
+h2{font-size:15px;margin:0 0 12px;font-weight:600}
+p{margin:4px 0 0;color:var(--dim)}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;min-width:0}
+.hero{display:flex;gap:20px;justify-content:space-between;align-items:center;flex-wrap:wrap;border-left:6px solid var(--on)}
+.hero.off{border-left-color:var(--off)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;background:transparent;padding:7px 13px}
+button{cursor:pointer}button:hover{border-color:var(--dim)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+button.main{background:var(--on);border-color:var(--on);color:var(--onink)}
+button.small{padding:2px 10px;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:20px}
+.stats b{display:block;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
+.stats span{color:var(--dim)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:12px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li .n{flex:1;min-width:0;overflow-wrap:anywhere}
+li time,li .c{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+.tag{font-size:13px;width:58px;color:var(--dim)}.tag.b{color:var(--off);font-weight:600}
+.bad{color:var(--off)}
+#log{max-height:440px;overflow:auto}
+form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}form input{flex:1;min-width:160px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+</style>
+<main>
+  <section class="hero" id="hero">
+    <div><h1 id="state">Connecting</h1><p id="detail"></p></div>
+    <div class="row" id="switch"></div>
+  </section>
+  <section class="stats" id="stats"></section>
+  <div class="two">
+    <section><h2>Network connections</h2><ul id="adapters"></ul></section>
+    <section><h2>Most blocked</h2><ul id="top"></ul></section>
+  </div>
+  <section>
+    <h2>Your rules</h2>
+    <form id="rule"><input id="domain" placeholder="example.com" aria-label="Domain" autocomplete="off" spellcheck="false">
+      <button value="allow">Always allow</button><button value="block">Always block</button></form>
+    <p id="msg" class="bad" role="alert"></p>
+    <ul id="rules"></ul>
+  </section>
+  <section>
+    <div class="head"><h2>Recent lookups</h2><label><input type="checkbox" id="only"> Blocked only</label></div>
+    <p style="margin-bottom:8px">If a site or app stops working, open it, then allow the blocked name that appears here.</p>
+    <ul id="log"></ul>
+  </section>
+  <section><div class="head"><div><h2 style="margin:0">Blocklists</h2><p id="lists"></p></div>
+    <button id="update">Update now</button></div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id), num = n => n.toLocaleString();
+// Domain names come from the network, so they are only ever set as text.
+function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+function fill(id, items, empty) { $(id).replaceChildren(...(items.length ? items : [el('li', {}, el('span', {className: 'c', textContent: empty}))])) }
+const clock = t => new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+let last;
+
+async function post(path, body) {
+  $('msg').textContent = '';
+  try {
+    const r = await fetch('/api/' + path, {method: 'POST', headers: {'X-Shh': '1'}, body: JSON.stringify(body || {})});
+    if (!r.ok) $('msg').textContent = (await r.json()).error;
+    return r.ok;
+  } catch { $('msg').textContent = 'Shh did not answer.' } finally { await refresh() }
+}
+const btn = (text, fn, cls = '') => el('button', {type: 'button', textContent: text, className: cls, onclick: fn});
+const rule = (domain, action) => post('rule', {domain, action});
+
+function show(s) {
+  last = s;
+  const active = s.enabled && !s.pausedUntil, open = (s.adapters || []).filter(a => !a.protected);
+  $('hero').classList.toggle('off', !active || open.length > 0);
+  $('state').textContent = !s.enabled ? 'Blocking is off' : s.pausedUntil ? 'Blocking is paused' : open.length ? 'Partly protected' : 'Blocking ads';
+  $('detail').textContent = s.pausedUntil ? 'Starts again at ' + clock(s.pausedUntil) + '.' : !s.enabled ? 'Ads and trackers are getting through.' :
+    open.length ? 'Ads can get through on ' + open.map(a => a.name).join(', ') + '.' : 'Every browser and app on this laptop is covered.';
+  const mode = active ? 'on' : 'off';
+  if ($('switch').dataset.mode !== mode) {
+    $('switch').dataset.mode = mode;
+    $('switch').replaceChildren(...(active ? [
+      btn('Pause 5 minutes', () => post('enabled', {enabled: false, minutes: 5})),
+      btn('Pause 1 hour', () => post('enabled', {enabled: false, minutes: 60})),
+      btn('Turn off', () => post('enabled', {enabled: false}))] : [btn('Turn on', () => post('enabled', {enabled: true}), 'main')]));
+  }
+  const stat = (v, label) => el('div', {}, el('b', {textContent: v}), el('span', {textContent: label}));
+  $('stats').replaceChildren(stat(num(s.blocked), 'lookups blocked'), stat(num(s.total), 'lookups in total'),
+    stat(s.total ? Math.round(100 * s.blocked / s.total) + '%' : '0%', 'blocked'), stat(num(s.rules), 'names on the blocklists'));
+  fill('adapters', (s.adapters || []).map(a => el('li', {}, el('span', {className: 'n', textContent: a.name}),
+    el('span', {className: a.protected ? 'c' : 'bad', textContent: a.protected ? 'Protected' : a.problem || 'Not protected'}))), 'No active network connection.');
+  fill('top', s.top.map(t => el('li', {}, el('span', {className: 'n', textContent: t.name}), el('span', {className: 'c', textContent: num(t.count)}))), 'Nothing blocked yet.');
+  fill('rules', [...s.allow.map(d => [d, 'Allowed']), ...s.block.map(d => [d, 'Blocked'])].map(([d, k]) => el('li', {},
+    el('span', {className: 'tag' + (k === 'Blocked' ? ' b' : ''), textContent: k}), el('span', {className: 'n', textContent: d}), btn('Remove', () => rule(d, 'remove'), 'small'))), 'No rules of your own yet.');
+  if (!$('log').matches(':hover')) drawLog();
+  $('lists').textContent = (s.listsUpdated ? 'Updated ' + new Date(s.listsUpdated).toLocaleString() : 'Using the list that came with Shh') + '. Refreshes daily. Version ' + s.version + '.' + (s.listError ? ' Last update failed: ' + s.listError : '');
+}
+function drawLog() {
+  if (!last) return;
+  fill('log', last.recent.filter(q => q.blocked || !$('only').checked).map(q => el('li', {}, el('time', {textContent: clock(q.time)}),
+    el('span', {className: 'tag' + (q.blocked ? ' b' : ''), textContent: q.blocked ? 'Blocked' : 'Allowed'}), el('span', {className: 'n', textContent: q.name}),
+    btn(q.blocked ? 'Allow' : 'Block', () => rule(q.name, q.blocked ? 'allow' : 'block').then(drawLog), 'small'))), 'No lookups yet.');
+}
+async function refresh() {
+  try { show(await (await fetch('/api/status')).json()) }
+  catch { $('hero').classList.add('off'); $('state').textContent = 'Shh is not running'; $('detail').textContent = 'Restart the laptop, or run the installer again.' }
+}
+$('only').onchange = drawLog;
+$('rule').onsubmit = async e => { e.preventDefault(); if (await rule($('domain').value, e.submitter.value)) $('domain').value = '' };
+$('update').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = 'Updating'; await post('update'); b.disabled = false; b.textContent = 'Update now' };
+refresh(); setInterval(() => document.hidden || refresh(), 2000);
+</script>
