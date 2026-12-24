@@ -86,7 +86,7 @@ function show(s) {
   $('hero').classList.toggle('off', !active || open.length > 0);
   $('state').textContent = !s.enabled ? 'Blocking is off' : s.pausedUntil ? 'Blocking is paused' : open.length ? 'Partly protected' : 'Blocking ads';
   $('detail').textContent = s.pausedUntil ? 'Starts again at ' + clock(s.pausedUntil) + '.' : !s.enabled ? 'Ads and trackers are getting through.' :
-    open.length ? 'Ads can get through on ' + open.map(a => a.name).join(', ') + '.' : 'Every browser and app on this laptop is covered.';
+    open.length ? 'Ads can get through on ' + open.map(a => a.name).join(', ') + '.' : 'Every network connection on this laptop goes through Shh.';
   const mode = active ? 'on' : 'off';
   if ($('switch').dataset.mode !== mode) {
     $('switch').dataset.mode = mode;

@@ -11,7 +11,7 @@ To remove it, use **Settings > Apps > Installed apps > Shh ad blocker > Uninstal
 
 ## How it works
 
-Before an app can show an ad, it has to look up the address of the ad server. Shh runs a small DNS server on the laptop and points every Wi-Fi, Ethernet and mobile connection at it. Lookups for about 200,000 known ad and tracker domains get the answer "nowhere". All other lookups go to the DNS servers your network already uses.
+Before an app can show an ad, it has to look up the address of the ad server. Shh runs a small DNS server on the laptop and points every Wi-Fi, Ethernet and mobile connection at it. Lookups for almost 300,000 known ad and tracker domains get the answer "nowhere". All other lookups go to the DNS servers your network already uses.
 
 - The lists are [HaGeZi Multi](https://github.com/hagezi/dns-blocklists) and [StevenBlack hosts](https://github.com/StevenBlack/hosts), refreshed daily. A StevenBlack snapshot is built in, so it works before the first download.
 - If your network's DNS servers don't respond, Shh falls back to Cloudflare (1.1.1.1) and Quad9 (9.9.9.9).

@@ -23,11 +23,19 @@ function Dns4 { (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Select-Object -Firs
 function Addr($name) { (Resolve-DnsName $name -Type A -DnsOnly | Where-Object Type -eq A | Select-Object -First 1).IPAddress }
 function Post($path, $body) { Invoke-RestMethod "http://127.0.0.1:7447/api/$path" -Method Post -Headers @{'X-Shh' = '1' } -Body ($body | ConvertTo-Json) | Out-Null }
 function Status { Invoke-RestMethod http://127.0.0.1:7447/api/status }
-function Page($url) { (& "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:TEMP\shh-chrome" --dump-dom $url 2>$null) -join "`n" }
+function Page($url) {
+  $chromeArgs = '--headless=new', '--disable-gpu', '--no-first-run', '--enable-logging=stderr', "--user-data-dir=$env:TEMP\shh-chrome-$(Get-Random)", '--dump-dom', $url
+  $p = Start-Process "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" $chromeArgs -PassThru -RedirectStandardOutput page.txt -RedirectStandardError page-err.txt
+  if (-not $p.WaitForExit(20000)) { $p.Kill($true) }
+  $script:page = (Get-Content page.txt -Raw) + (Get-Content page-err.txt -Raw)
+  $script:page
+}
 
 $before = Dns4
 Write-Host "DNS before: $before"
 Check 'ad domain resolves before install' { (Addr $ad) -notin $null, '0.0.0.0' }
+
+Check 'Chrome works before install' { (Page 'https://github.com') -match '<title>.*GitHub' }
 
 Check 'installer succeeds' { (Run $setup 'install --quiet') -eq 0 }
 if ($script:failed) { Get-Content $log -ErrorAction SilentlyContinue; exit 1 }
@@ -35,8 +43,9 @@ Check 'adapter now uses Shh' { (Dns4) -eq '127.0.0.1' }
 Check 'ad domain is blocked system-wide' { (Addr $ad) -eq '0.0.0.0' }
 Check 'normal site resolves' { (Addr 'github.com') -notin $null, '0.0.0.0' }
 Check 'normal site loads' { (Invoke-WebRequest https://github.com -UseBasicParsing).StatusCode -eq 200 }
-Check 'Chrome loads a normal site' { (Page 'https://github.com') -match 'GitHub' }
-Check 'Chrome cannot reach the ad domain' { (Page "https://$ad/") -match 'ERR_' }
+Check 'Chrome loads a normal site' { (Page 'https://github.com') -match '<title>.*GitHub' }
+Check 'Chrome cannot reach the ad domain' { (Page "https://$ad/") -match 'ERR_(ADDRESS|CONNECTION|NAME)' }
+if ($script:failed) { Write-Host '--- last Chrome output'; $script:page.Substring(0, [Math]::Min(3000, $script:page.Length)) }
 Check 'full lists were downloaded' { $s = Status; $s.listsUpdated -and $s.rules -gt 150000 }
 Check 'every connection is protected' { $a = (Status).adapters; $a.Count -gt 0 -and -not ($a | Where-Object { -not $_.protected }) }
 
