@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Shh for YouTube",
+  "description": "Removes ads on YouTube. Part of the Shh ad blocker on this laptop.",
+  "version": "0.0.0",
+  "minimum_chrome_version": "119",
+  "icons": { "256": "icon.png" },
+  "permissions": ["scripting", "storage", "alarms"],
+  "host_permissions": [
+    "https://*.youtube.com/*",
+    "https://*.youtube-nocookie.com/*",
+    "http://127.0.0.1:7447/*"
+  ],
+  "background": { "service_worker": "background.js" }
+}

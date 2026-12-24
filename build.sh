@@ -3,7 +3,7 @@
 # After changing winres/, regenerate the *.syso files with: go-winres make --arch amd64,arm64
 set -e
 cd "$(dirname "$0")"
-version=${VERSION:-0.1.0}
+version=${VERSION:-0.2.0}
 for arch in ${ARCHS:-amd64 arm64}; do
   out=dist/Shh-Setup-$version.exe
   [ "$arch" = arm64 ] && out=dist/Shh-Setup-$version-arm64.exe

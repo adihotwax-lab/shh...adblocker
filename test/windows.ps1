@@ -39,6 +39,10 @@ Check 'Chrome works before install' { (Page 'https://github.com') -match '<title
 
 Check 'installer succeeds' { (Run $setup 'install --quiet') -eq 0 }
 if ($script:failed) { Get-Content $log -ErrorAction SilentlyContinue; exit 1 }
+Check 'YouTube add-on is in place' {
+  $dir = (Status).addonDir
+  (Get-Content "$dir\manifest.json" -Raw | ConvertFrom-Json).version -eq (Status).version -and (Test-Path "$dir\player.js")
+}
 Check 'adapter now uses Shh' { (Dns4) -eq '127.0.0.1' }
 Check 'ad domain is blocked system-wide' { (Addr $ad) -eq '0.0.0.0' }
 Check 'normal site resolves' { (Addr 'github.com') -notin $null, '0.0.0.0' }

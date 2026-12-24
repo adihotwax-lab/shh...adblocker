@@ -18,6 +18,7 @@ import (
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
 
+	"shh/internal/addon"
 	"shh/internal/dashboard"
 )
 
@@ -37,6 +38,8 @@ func installDir() string {
 // dataDir is inside Program Files, not ProgramData, because only
 // administrators can write there and the service trusts these files.
 func dataDir() string { return filepath.Join(installDir(), "data") }
+
+func addonDir() string { return filepath.Join(installDir(), "youtube-addon") }
 
 func shortcut() string {
 	return filepath.Join(folder(windows.FOLDERID_CommonPrograms, `C:\ProgramData\Microsoft\Windows\Start Menu\Programs`), "Shh ad blocker.url")
@@ -71,6 +74,10 @@ func install(m *mgr.Mgr, version string) error {
 	}
 	if err := copySelf(exe); err != nil {
 		return err
+	}
+
+	if err := addon.Write(addonDir(), version); err != nil {
+		return fmt.Errorf("copying the YouTube add-on: %w", err)
 	}
 
 	s, err := m.OpenService(serviceName)

@@ -70,6 +70,13 @@ type Status struct {
 	Recent      []Query    `json:"recent"`
 	Allow       []string   `json:"allow"`
 	Block       []string   `json:"block"`
+	Browsers    []Browser  `json:"browsers"`
+}
+
+// Browser is one that runs the YouTube add-on.
+type Browser struct {
+	Name     string    `json:"name"`
+	LastSeen time.Time `json:"lastSeen"`
 }
 
 type App struct {
@@ -94,6 +101,7 @@ type App struct {
 	blocked     int
 	recent      []Query
 	top         map[string]int
+	browsers    map[string]time.Time
 }
 
 // New loads settings and lists from dir. It works offline: cached lists are
@@ -102,7 +110,7 @@ func New(dir string) (*App, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "lists"), 0o755); err != nil {
 		return nil, err
 	}
-	a := &App{dir: dir, since: time.Now(), top: map[string]int{}, OnChange: func() {}}
+	a := &App{dir: dir, since: time.Now(), top: map[string]int{}, browsers: map[string]time.Time{}, OnChange: func() {}}
 	a.settings = Settings{Enabled: true, Lists: slices.Clone(defaultLists)}
 	if b, err := os.ReadFile(a.settingsPath()); err == nil {
 		if err := json.Unmarshal(b, &a.settings); err != nil {
@@ -252,7 +260,7 @@ func (a *App) download(ctx context.Context, url string) error {
 // Blocks implements resolver.Policy.
 func (a *App) Blocks(name string) (blocked, final bool) {
 	a.mu.Lock()
-	off := !a.settings.Enabled || time.Now().Before(a.pausedUntil)
+	off := !a.active()
 	if !off {
 		// The most specific rule wins, so "allow shop.example.com" works
 		// alongside "block example.com".
@@ -319,6 +327,11 @@ func (a *App) Status() Status {
 	if t := a.listsAt; !t.IsZero() {
 		s.ListsAt = &t
 	}
+	s.Browsers = []Browser{}
+	for n, t := range a.browsers {
+		s.Browsers = append(s.Browsers, Browser{n, t})
+	}
+	sort.Slice(s.Browsers, func(i, j int) bool { return s.Browsers[i].Name < s.Browsers[j].Name })
 	for n, c := range a.top {
 		s.Top = append(s.Top, Count{n, c})
 	}
@@ -332,6 +345,22 @@ func (a *App) Status() Status {
 		s.Top = s.Top[:10]
 	}
 	return s
+}
+
+// SeenBrowser notes that a browser's add-on checked in, and reports whether
+// it should be blocking right now.
+func (a *App) SeenBrowser(name string) (active bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	const maxBrowsers = 10
+	if _, known := a.browsers[name]; name != "" && len(name) <= 40 && (known || len(a.browsers) < maxBrowsers) {
+		a.browsers[name] = time.Now()
+	}
+	return a.active()
+}
+
+func (a *App) active() bool {
+	return a.settings.Enabled && !time.Now().Before(a.pausedUntil)
 }
 
 // SetEnabled turns blocking on, or off for a while (pause > 0) or for good.

@@ -112,7 +112,7 @@ func (s *service) start(dir string) (stop func(), err error) {
 	}()
 	go a.KeepUpdated(ctx)
 
-	web := &http.Server{Addr: dashboard.Addr, Handler: dashboard.Handler(a, s.version, g.Adapters), ReadHeaderTimeout: 5 * time.Second}
+	web := &http.Server{Addr: dashboard.Addr, Handler: dashboard.Handler(a, s.version, addonDir(), g.Adapters), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		if err := web.ListenAndServe(); err != http.ErrServerClosed {
 			log.Printf("control page: %v", err)

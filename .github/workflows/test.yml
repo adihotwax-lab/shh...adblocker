@@ -1,4 +1,4 @@
-name: Windows
+name: Test
 on:
   push:
   workflow_dispatch:
@@ -15,6 +15,22 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./...
+  youtube:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: mkdir -p dist && node test/youtube.js --live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: youtube-live-screenshot
+          path: dist/youtube-live.png
+          if-no-files-found: ignore
   install:
     runs-on: windows-latest
     timeout-minutes: 15
