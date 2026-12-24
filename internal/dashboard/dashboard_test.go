@@ -13,7 +13,7 @@ func TestGuardAndAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := Handler(a, "test", func() []Adapter { return nil })
+	h := Handler(a, "1.2.3", "dir", func() []Adapter { return nil })
 	call := func(method, path, host, header, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Host = host
@@ -40,6 +40,17 @@ func TestGuardAndAPI(t *testing.T) {
 			t.Errorf("%s %s host=%s header=%q: %d, want %d", c.method, c.path, c.host, c.header, w.Code, c.want)
 		}
 	}
+	addon := func() string {
+		return call("POST", "/api/addon", Addr, "1", `{"browser":"Google Chrome"}`).Body.String()
+	}
+	if got := addon(); !strings.Contains(got, `"active":true`) || !strings.Contains(got, `"version":"1.2.3"`) {
+		t.Errorf("add-on got %s", got)
+	}
+	a.SetEnabled(false, 0)
+	if got := addon(); !strings.Contains(got, `"active":false`) || len(a.Status().Browsers) != 1 {
+		t.Errorf("add-on got %s while blocking is off", got)
+	}
+	a.SetEnabled(true, 0)
 	if b, _ := a.Blocks("foo.example"); !b {
 		t.Error("rule from the API is not applied")
 	}

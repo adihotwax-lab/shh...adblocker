@@ -9,14 +9,16 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 
+	"shh/internal/addon"
 	"shh/internal/app"
 	"shh/internal/dashboard"
 	"shh/internal/resolver"
 )
 
-var version = "dev"
+var version = "0.0.1" // set by build.sh; the add-on needs digits and dots
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "run" {
@@ -51,6 +53,13 @@ func runForeground(args []string) error {
 	defer stop()
 	go a.KeepUpdated(context.Background())
 	log.Printf("DNS on %s, control page on %s", *listen, dashboard.URL)
+	dir, err := filepath.Abs(filepath.Join(*data, "youtube-addon"))
+	if err != nil {
+		return err
+	}
+	if err := addon.Write(dir, version); err != nil {
+		return err
+	}
 	none := func() []dashboard.Adapter { return nil }
-	return http.ListenAndServe(dashboard.Addr, dashboard.Handler(a, version, none))
+	return http.ListenAndServe(dashboard.Addr, dashboard.Handler(a, version, dir, none))
 }

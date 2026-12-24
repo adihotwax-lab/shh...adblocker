@@ -35,6 +35,10 @@ li time,li .c{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
 #log{max-height:440px;overflow:auto}
 form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}form input{flex:1;min-width:160px}
 .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+details summary{cursor:pointer}
+ol{margin:12px 0 0;padding-left:22px}ol li{display:list-item;border:0;padding:5px 0}ol .row{margin-top:6px;align-items:center}
+code{font:13px/1.5 Consolas,monospace;overflow-wrap:anywhere}
+.c{color:var(--dim);font-size:13px}
 </style>
 <main>
   <section class="hero" id="hero">
@@ -46,6 +50,22 @@ form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}form input{flex:1;mi
     <section><h2>Network connections</h2><ul id="adapters"></ul></section>
     <section><h2>Most blocked</h2><ul id="top"></ul></section>
   </div>
+  <section>
+    <div class="head"><h2>YouTube ads</h2><span id="yt" class="c"></span></div>
+    <ul id="browsers"></ul>
+    <details id="steps"><summary>Add YouTube blocking to a browser</summary>
+      <ol>
+        <li>Copy the address for your browser, then paste it into the address bar.
+          <div class="row"><button type="button" class="small" data-copy="chrome://extensions">Copy for Chrome</button>
+          <button type="button" class="small" data-copy="edge://extensions">Copy for Edge</button>
+          <button type="button" class="small" data-copy="brave://extensions">Copy for Brave</button></div></li>
+        <li>Turn on <b>Developer mode</b>, and leave it on. The add-on stops if you turn it off.</li>
+        <li>Choose <b>Load unpacked</b>, paste this folder and select it.
+          <div class="row"><code id="dir"></code><button type="button" class="small" id="copydir">Copy folder</button></div></li>
+        <li>Reload any YouTube tabs you have open.</li>
+      </ol>
+    </details>
+  </section>
   <section>
     <h2>Your rules</h2>
     <form id="rule"><input id="domain" placeholder="example.com" aria-label="Domain" autocomplete="off" spellcheck="false">
@@ -67,7 +87,7 @@ const $ = id => document.getElementById(id), num = n => n.toLocaleString();
 function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
 function fill(id, items, empty) { $(id).replaceChildren(...(items.length ? items : [el('li', {}, el('span', {className: 'c', textContent: empty}))])) }
 const clock = t => new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
-let last;
+let last, stepsShown = false;
 
 async function post(path, body) {
   $('msg').textContent = '';
@@ -100,6 +120,12 @@ function show(s) {
     stat(s.total ? Math.round(100 * s.blocked / s.total) + '%' : '0%', 'blocked'), stat(num(s.rules), 'names on the blocklists'));
   fill('adapters', (s.adapters || []).map(a => el('li', {}, el('span', {className: 'n', textContent: a.name}),
     el('span', {className: a.protected ? 'c' : 'bad', textContent: a.protected ? 'Protected' : a.problem || 'Not protected'}))), 'No active network connection.');
+  const seen = b => Date.now() - new Date(b.lastSeen) < 150000;
+  $('yt').textContent = s.browsers.length ? '' : 'Not set up yet';
+  $('browsers').replaceChildren(...s.browsers.map(b => el('li', {}, el('span', {className: 'n', textContent: b.name}),
+    el('span', {className: 'c', textContent: !seen(b) ? 'Last seen ' + new Date(b.lastSeen).toLocaleString() : active ? 'Blocking YouTube ads' : 'Paused'}))));
+  if (!stepsShown) { stepsShown = true; $('steps').open = !s.browsers.length }
+  $('dir').textContent = $('copydir').dataset.copy = s.addonDir;
   fill('top', s.top.map(t => el('li', {}, el('span', {className: 'n', textContent: t.name}), el('span', {className: 'c', textContent: num(t.count)}))), 'Nothing blocked yet.');
   fill('rules', [...s.allow.map(d => [d, 'Allowed']), ...s.block.map(d => [d, 'Blocked'])].map(([d, k]) => el('li', {},
     el('span', {className: 'tag' + (k === 'Blocked' ? ' b' : ''), textContent: k}), el('span', {className: 'n', textContent: d}), btn('Remove', () => rule(d, 'remove'), 'small'))), 'No rules of your own yet.');
@@ -119,5 +145,10 @@ async function refresh() {
 $('only').onchange = drawLog;
 $('rule').onsubmit = async e => { e.preventDefault(); if (await rule($('domain').value, e.submitter.value)) $('domain').value = '' };
 $('update').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = 'Updating'; await post('update'); b.disabled = false; b.textContent = 'Update now' };
+for (const b of document.querySelectorAll('.small[data-copy], #copydir')) b.onclick = async () => {
+  const label = b.textContent;
+  await navigator.clipboard.writeText(b.dataset.copy);
+  b.textContent = 'Copied'; setTimeout(() => b.textContent = label, 1500);
+};
 refresh(); setInterval(() => document.hidden || refresh(), 2000);
 </script>

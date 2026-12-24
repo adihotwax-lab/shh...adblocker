@@ -1,0 +1,18 @@
+/* Sponsored tiles and banners around the videos. */
+ytd-ad-slot-renderer,
+ytd-in-feed-ad-layout-renderer,
+ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer),
+ytd-reel-video-renderer:has(ytd-ad-slot-renderer),
+ytd-display-ad-renderer,
+ytd-promoted-sparkles-web-renderer,
+ytd-promoted-video-renderer,
+ytd-companion-slot-renderer,
+ytd-action-companion-ad-renderer,
+ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
+ytm-promoted-sparkles-web-renderer,
+ad-slot-renderer,
+#masthead-ad,
+#player-ads,
+.ytp-ad-overlay-container {
+  display: none !important;
+}
