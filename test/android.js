@@ -79,9 +79,9 @@ const state = text => until(async () => await ui(`document.getElementById('state
   console.log('TIME ', Math.round((Date.now() - t) / 1000) + 's');
 
   sh(`am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Me at the zoo https://youtu.be/jNQXAC9IVRw?si=x' -n ${id}/.YouTubeActivity`);
-  await sleep(4000);
+
   if (sdk < 33) { // this emulator's web viewer is from 2019
-    check('an old web viewer gets an explanation', /too old/.test(screen()));
+    check('an old web viewer gets an explanation', await until(() => /too old/.test(screen()), 10), screen());
   } else {
     const yt = code => run('youtube.com', code);
     check('a shared video opens', await until(() => yt(`location.href.includes('jNQXAC9IVRw')`), 60));
