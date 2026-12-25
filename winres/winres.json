@@ -1,7 +1,7 @@
 {
   "RT_GROUP_ICON": { "APP": { "0000": "icon.png" } },
   "RT_MANIFEST": { "#1": { "0409": {
-    "identity": { "name": "Shh", "version": "0.2.0.0" },
+    "identity": { "name": "Shh", "version": "0.2.1.0" },
     "description": "Shh ad blocker",
     "minimum-os": "win10",
     "execution-level": "administrator",
@@ -9,12 +9,12 @@
     "use-common-controls-v6": true
   } } },
   "RT_VERSION": { "#1": { "0000": {
-    "fixed": { "file_version": "0.2.0.0", "product_version": "0.2.0.0" },
+    "fixed": { "file_version": "0.2.1.0", "product_version": "0.2.1.0" },
     "info": { "0409": {
       "FileDescription": "Shh ad blocker",
       "ProductName": "Shh",
-      "FileVersion": "0.2.0",
-      "ProductVersion": "0.2.0",
+      "FileVersion": "0.2.1",
+      "ProductVersion": "0.2.1",
       "OriginalFilename": "shh.exe"
     } }
   } } }

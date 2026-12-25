@@ -4,7 +4,7 @@ An ad and tracker blocker for a whole Windows laptop. It covers every browser an
 
 ## Install
 
-1. Run `Shh-Setup-0.2.0.exe` and accept the administrator prompt. The file isn't code-signed yet, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
+1. Run `Shh-Setup-0.2.1.exe` and accept the administrator prompt. The file isn't code-signed yet, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
 2. The control page opens at http://127.0.0.1:7447. You can also find **Shh ad blocker** in the Start menu.
 
 ### YouTube ads
@@ -32,6 +32,8 @@ Before an app can show an ad, it has to look up the address of the ad server. Sh
 - Apps that connect to a fixed address without a DNS lookup.
 
 - **YouTube ads, whenever YouTube changes how it serves them.** The add-on then needs an update. It doesn't cover the YouTube app from the Microsoft Store or a TV.
+
+- **JioHotstar**, on purpose. Its users report accounts being locked for about a day after using ad blockers, so Shh lets everything there through, ads included.
 
 ## If something breaks
 
