@@ -58,7 +58,7 @@ label{display:flex;gap:10px;align-items:center;min-height:48px;margin-top:6px}la
     <ul id="log"></ul><button class="wide" id="more" hidden>Show more</button></section>
   <section><details><summary>Your rules</summary>
     <form id="rule"><input id="domain" placeholder="example.com" aria-label="Domain" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url">
-      <div class="row"><button value="allow">Always allow</button><button value="block">Always block</button></div></form>
+      <div class="row"><button type="button" value="allow">Always allow</button><button type="button" value="block">Always block</button></div></form>
     <ul id="rules"></ul></details></section>
   <section><details><summary>Most blocked</summary><ul id="top"></ul></details></section>
   <section><details><summary>If Shh turns itself off</summary>
@@ -71,7 +71,9 @@ label{display:flex;gap:10px;align-items:center;min-height:48px;margin-top:6px}la
 const $ = id => document.getElementById(id), num = n => n.toLocaleString();
 // Domain names come from the network, so they are only ever set as text.
 function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
-function fill(id, items, empty) { $(id).replaceChildren(...(items.length ? items : [el('li', {className: 'c', textContent: empty})])) }
+// Phones without Play Store updates can have a web viewer from 2018, so newer JavaScript is out.
+function set(id, ...kids) { $(id).textContent = ''; $(id).append(...kids) }
+function fill(id, items, empty) { set(id, ...(items.length ? items : [el('li', {className: 'c', textContent: empty})])) }
 const clock = t => new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
 let last, shown = 8, next = 0;
 const waiting = new Map();
@@ -80,7 +82,8 @@ const act = (action, a = '', b = '') => new Promise(r => { waiting.set(++next, r
 function done(id, error, status) {
   if (error) $('msg').textContent = error;
   if (status) show(status);
-  waiting.get(id)?.(!error); waiting.delete(id);
+  if (waiting.has(id)) waiting.get(id)(!error);
+  waiting.delete(id);
 }
 const user = (...args) => { $('msg').textContent = ''; return act(...args) };
 const btn = (text, fn, cls = '') => el('button', {type: 'button', textContent: text, className: cls, onclick: fn});
@@ -97,14 +100,14 @@ function show(s) {
     paused: 'Starts again at ' + clock(s.pausedUntil) + '.', on: leak ? 'See below.' : 'All apps and browsers on this phone are covered.'}[mode];
   if ($('switch').dataset.mode !== mode) {
     $('switch').dataset.mode = mode;
-    $('switch').replaceChildren(...(mode === 'off' ? [btn('Turn on', () => go('on'), 'main')] : mode === 'paused' ?
+    set('switch', ...(mode === 'off' ? [btn('Turn on', () => go('on'), 'main')] : mode === 'paused' ?
       [btn('Resume', () => user('pause', 0), 'main'), btn('Turn off', () => go('off'))] :
       [btn('Pause 5 min', () => user('pause', 5)), btn('Turn off', () => go('off'))]));
   }
   $('private').hidden = !s.running || !s.privateDns; $('provider').textContent = s.privateDns || '';
   $('lockdown').hidden = !s.running || !s.lockdown;
   const stat = (v, label) => el('div', {}, el('b', {textContent: v}), el('span', {textContent: label}));
-  $('stats').replaceChildren(stat(num(s.blocked), 'blocked'), stat(num(s.total), 'lookups'), stat(num(s.rules), 'names on lists'));
+  set('stats', stat(num(s.blocked), 'blocked'), stat(num(s.total), 'lookups'), stat(num(s.rules), 'names on lists'));
   fill('top', s.top.map(t => el('li', {}, el('span', {className: 'n', textContent: t.name}), el('span', {className: 'c', textContent: num(t.count)}))), 'Nothing blocked yet.');
   fill('rules', [...s.allow.map(d => [d, 'Always allowed']), ...s.block.map(d => [d, 'Always blocked'])].map(([d, k]) => el('li', {},
     el('span', {className: 'n'}, d, el('span', {className: 'c', textContent: k})), btn('Remove', () => user('rule', d, 'remove')))), 'No rules of your own yet.');
@@ -121,14 +124,16 @@ function drawLog() {
   if (key === drawn) return;
   drawn = key;
   fill('log', list.map(q => {
-    const action = q.blocked ? 'allow' : 'block', set = last[action].includes(q.name);
+    const action = q.blocked ? 'allow' : 'block', done = last[action].includes(q.name);
     return el('li', {}, el('span', {className: 'n'}, q.name, el('span', {className: 'c', textContent: (q.blocked ? 'Blocked ' : 'Allowed ') + clock(q.time)})),
-      set ? el('span', {className: 'c', textContent: q.blocked ? 'Now allowed' : 'Now blocked'}) : btn(q.blocked ? 'Allow' : 'Block', () => user('rule', q.name, action)));
+      done ? el('span', {className: 'c', textContent: q.blocked ? 'Now allowed' : 'Now blocked'}) : btn(q.blocked ? 'Allow' : 'Block', () => user('rule', q.name, action)));
   }), $('only').checked ? 'Nothing blocked yet.' : 'No lookups yet.');
 }
 $('only').onchange = drawLog;
 $('more').onclick = () => { shown += 30; drawLog() };
-$('rule').onsubmit = async e => { e.preventDefault(); if (await user('rule', $('domain').value, e.submitter?.value || 'allow')) $('domain').value = '' };
+const addRule = async action => { if (await user('rule', $('domain').value, action)) $('domain').value = '' };
+$('rule').onsubmit = e => { e.preventDefault(); addRule('allow') };
+for (const b of $('rule').querySelectorAll('button')) b.onclick = () => addRule(b.value);
 $('update').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = 'Updating'; await user('update'); b.disabled = false; b.textContent = 'Update now' };
 for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => go(b.dataset.go);
 document.addEventListener('visibilitychange', () => document.hidden || act('status'));
