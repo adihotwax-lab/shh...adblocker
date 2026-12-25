@@ -4,7 +4,7 @@ An ad and tracker blocker for a whole Android phone or tablet. It covers every a
 
 ## Install
 
-1. On the phone, download [Shh.apk](https://github.com/adihotwax-lab/shh...adblocker/raw/main/android/Shh.apk) and open it.
+1. On the phone, download [Shh.apk](https://github.com/adihotwax-lab/shh...adblocker/releases/download/android-v0.3.0/Shh.apk) and open it.
 2. Android asks whether your browser may install apps. Allow it, go back and choose **Install**. If Play Protect warns that it doesn't know the app, choose **More details**, then **Install anyway**.
 3. Open Shh, tap **Turn on** and accept the VPN request.
 
@@ -35,4 +35,4 @@ Google doesn't allow signing in there. To watch signed in, use Firefox with the 
 
 `./android/build.sh` builds the app (see the top of that file for what it needs). `node test/android.js app-debug.apk` tries it out on a connected emulator. GitHub Actions runs both on every push.
 
-The release build comes out unsigned. Android only installs an update that is signed with the same key as the installed app, so the key must never be lost, and it is not in this repository.
+CI leaves the unsigned release build in a draft GitHub release. Sign it, then publish it as `android-v<version>` with the file named `Shh.apk`. Android only installs an update that is signed with the same key as the installed app, so the key must never be lost, and it is not in this repository.
