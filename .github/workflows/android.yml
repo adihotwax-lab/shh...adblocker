@@ -37,7 +37,6 @@ jobs:
       fail-fast: false
       matrix:
         api: [29, 36]
-        try: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -59,5 +58,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-screens-${{ matrix.api }}-${{ matrix.try }}
+          name: android-screens-${{ matrix.api }}
           path: dist/android-screens
