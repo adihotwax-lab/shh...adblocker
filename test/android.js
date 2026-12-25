@@ -72,15 +72,20 @@ const state = text => until(async () => await ui(`document.getElementById('state
   check('resume blocks again', await state('Blocking ads') && blocked('adservice.google.com'), lookup('adservice.google.com'));
 
   adb('install', '-r', apk);
-  check('blocking comes back after an update', await until(() => /tun\d/.test(sh('ip addr show')) && blocked('stats.g.doubleclick.net')), lookup('stats.g.doubleclick.net'));
+  // Android tells the app about its update when it gets to it, which took
+  // between 1 and more than 20 seconds here.
+  const t = Date.now(), up = await until(() => /tun\d/.test(sh('ip addr show')), 180);
+  check('blocking comes back after an update', up && await until(() => blocked('stats.g.doubleclick.net'), 10), lookup('stats.g.doubleclick.net') + sh('logcat -d | grep -iE "shh|vpn" | tail -40; true'));
+  const net = () => sh('ping -c 1 -W 2 example.com 2>&1; ping -c 1 -W 2 1.1.1.1 2>&1; ip addr show | grep "inet "; ip route show table all | grep -E "default|198.18"; dumpsys connectivity | grep -E "NetworkAgentInfo|Active default" | cut -c1-400; logcat -d | grep -iE "shh|NetworkMonitor|ConnectivityService" | tail -60; true');
+  check('normal sites resolve after an update', await until(() => lookup('example.net'), 10), net());
+  console.log('TIME ', Math.round((Date.now() - t) / 1000) + 's');
 
   sh(`am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Me at the zoo https://youtu.be/jNQXAC9IVRw?si=x' -n ${id}/.YouTubeActivity`);
-  await sleep(4000);
   if (sdk < 33) { // this emulator's web viewer is from 2019
-    check('an old web viewer gets an explanation', /too old/.test(screen()));
+    check('an old web viewer gets an explanation', await until(() => /too old/.test(screen()), 10), screen());
   } else {
     const yt = code => run('youtube.com', code);
-    check('a shared video opens', await until(() => yt(`location.href.includes('jNQXAC9IVRw')`), 60));
+    check('a shared video opens', await until(() => yt(`document.readyState === 'complete' && location.href.includes('jNQXAC9IVRw')`), 60), net());
     check('ads are cut from YouTube data', await yt(`(() => { const p = JSON.parse('{"adPlacements":[1],"adSlots":[1],"videoDetails":{"title":"x"}}'); return !p.adPlacements && !p.adSlots && p.videoDetails.title === 'x' })()`));
     check('ad tiles are hidden', await yt(`(() => { const e = document.body.appendChild(document.createElement('ad-slot-renderer')); const d = getComputedStyle(e).display; e.remove(); return d === 'none' })()`));
     check("YouTube can't reach the app", await yt('typeof window.shhApp') === 'undefined' && (console.log('NOTE  window.android on YouTube is', await yt('String(window.android) + " " + typeof window.android?.act')), true));
@@ -98,7 +103,7 @@ const state = text => until(async () => await ui(`document.getElementById('state
 const log = adb('logcat', '-d');
   check('no crashes', !/FATAL EXCEPTION[^\n]*\n[^\n]*shh\.adblocker|>>> shh\.adblocker <<<| (panic|fatal error): /.test(log), log.split('\n').filter(l => /AndroidRuntime|DEBUG|Go /.test(l)).join('\n').slice(-3000));
 })().catch(e => { console.error(e); failed++ }).finally(() => {
-  try { shot('5-end'); console.log(adb('logcat', '-d', '-s', 'Shh:*').slice(-3000)) } catch {}
+  try { shot('5-end'); console.log(adb('logcat', '-d', '-s', 'Shh:*').slice(-3000)); if (failed) console.log(adb('logcat', '-b', 'crash', '-d').slice(-8000), sh('logcat -d | grep -iE "watchdog|system_server|zygote|lowmemory|died|>>> " | tail -40 || true')) } catch {}
   console.log(failed ? failed + ' checks failed' : 'All checks passed');
   process.exit(failed ? 1 : 0);
 });

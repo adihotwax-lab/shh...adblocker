@@ -7,4 +7,5 @@ android/build/
 android/app/build/
 android/app/libs/
 *.apk
+!android/Shh.apk
 *.keystore
