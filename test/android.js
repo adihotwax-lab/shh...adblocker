@@ -12,6 +12,8 @@ const until = async (f, tries = 40) => { for (let i = 0; i < tries; i++) { try {
 const adb = (...a) => execFileSync('adb', a, {encoding: 'utf8', maxBuffer: 1 << 26, timeout: 120000});
 const sh = cmd => adb('shell', cmd);
 const shot = name => fs.writeFileSync(path.join(shots, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], {maxBuffer: 1 << 26}));
+// The dump tool itself sometimes crashes after writing its file.
+const screen = () => { sh('uiautomator dump /sdcard/ui.xml || true'); return sh('cat /sdcard/ui.xml') };
 // What another app on the phone gets when it looks up a name.
 const lookup = name => /\(([\d.a-f:]+)\)/.exec(sh(`ping -c 1 -W 1 ${name} 2>&1 || true`))?.[1];
 const blocked = name => ['0.0.0.0', '127.0.0.1', '::', '::1'].includes(lookup(name));
@@ -48,7 +50,7 @@ const state = text => until(async () => await ui(`document.getElementById('state
   check('Android asks before the VPN starts', await until(() => /com\.android\.vpndialogs/.test(sh('dumpsys activity activities | grep -i resumed'))));
   shot('2-consent');
   // Its OK button is what a person taps; find it on the screen.
-  const ok = await until(() => { sh('uiautomator dump /sdcard/ui.xml'); return /text="OK"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i.exec(sh('cat /sdcard/ui.xml')) }, 6);
+  const ok = await until(() => /text="OK"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i.exec(screen()), 6);
   if (ok) sh(`input tap ${(+ok[1] + +ok[3]) / 2} ${(+ok[2] + +ok[4]) / 2}`);
   check('blocking turns on', await state('Blocking ads'), await ui('document.body.innerText').catch(e => e.message));
 
@@ -74,8 +76,8 @@ const state = text => until(async () => await ui(`document.getElementById('state
 
   sh(`am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Me at the zoo https://youtu.be/jNQXAC9IVRw?si=x' -n ${id}/.YouTubeActivity`);
   await sleep(4000);
-  if (/too old/.test((sh('uiautomator dump /sdcard/ui.xml'), sh('cat /sdcard/ui.xml')))) {
-    check('an old web viewer gets an explanation', sdk < 33);
+  if (sdk < 33) { // this emulator's web viewer is from 2019
+    check('an old web viewer gets an explanation', /too old/.test(screen()));
   } else {
     const yt = code => run('youtube.com', code);
     check('a shared video opens', await until(() => yt(`location.href.includes('jNQXAC9IVRw')`), 60));
@@ -93,9 +95,10 @@ const state = text => until(async () => await ui(`document.getElementById('state
   await state('Blocking ads');
   await press('Turn off');
   check('blocking turns off', await state('Blocking is off') && await until(() => !blocked('www.googleadservices.com'), 10), lookup('www.googleadservices.com'));
-  check('no crashes', !/FATAL EXCEPTION|fatal error:/.test(adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'Go:E', 'GoLog:E')), adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'Go:E', 'GoLog:E').slice(-3000));
+const log = adb('logcat', '-d');
+  check('no crashes', !/FATAL EXCEPTION[^\n]*\n[^\n]*shh\.adblocker|>>> shh\.adblocker <<<| (panic|fatal error): /.test(log), log.split('\n').filter(l => /AndroidRuntime|DEBUG|Go /.test(l)).join('\n').slice(-3000));
 })().catch(e => { console.error(e); failed++ }).finally(() => {
-  try { shot('5-end'); console.log(adb('logcat', '-d', '-s', 'Shh:*', 'AndroidRuntime:E').slice(-3000)) } catch {}
+  try { shot('5-end'); console.log(adb('logcat', '-d', '-s', 'Shh:*').slice(-3000)) } catch {}
   console.log(failed ? failed + ' checks failed' : 'All checks passed');
   process.exit(failed ? 1 : 0);
 });
