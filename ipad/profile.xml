@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+	<key>PayloadIdentifier</key>
+	<string>shh.ipad</string>
+	<key>PayloadUUID</key>
+	<string>5D0C1C1E-6A0B-4B7C-9C55-2B7D0B0F4E11</string>
+	<key>PayloadDisplayName</key>
+	<string>Shh ad blocker</string>
+	<key>PayloadDescription</key>
+	<string>Blocks ads and trackers in apps and websites by sending address lookups to Control D's free HaGeZi filter. JioHotstar is left alone. Remove this profile to turn it off.</string>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>shh.ipad.dns</string>
+			<key>PayloadUUID</key>
+			<string>A3F2B9D4-0E57-4C0A-8E1B-71C6D2F4A902</string>
+			<key>PayloadDisplayName</key>
+			<string>Shh ad blocker</string>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerURL</key>
+				<string>https://freedns.controld.com/x-hagezi-normal</string>
+				<!-- iPadOS 26 and later: keep the internet working if the filter is unreachable. -->
+				<key>AllowFailover</key>
+				<true/>
+			</dict>
+			<key>OnDemandRules</key>
+			<array>
+				<dict>
+					<key>Action</key>
+					<string>EvaluateConnection</string>
+					<key>ActionParameters</key>
+					<array>
+						<dict>
+							<!-- Same names as leaveAlone in internal/app/app.go. -->
+							<key>DomainAction</key>
+							<string>NeverConnect</string>
+							<key>Domains</key>
+							<array>
+								<string>hotstar.com</string>
+								<string>jiohotstar.com</string>
+								<string>hotstarext.com</string>
+								<string>hotstar.pubnub.net</string>
+								<string>hotstar.worldgravity.com</string>
+								<string>cws-hotstar.conviva.com</string>
+							</array>
+						</dict>
+					</array>
+				</dict>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
