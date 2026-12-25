@@ -2,6 +2,8 @@
 
 An ad and tracker blocker for a whole Windows laptop. It covers every browser and every app, and an included add-on also removes YouTube ads.
 
+For an iPad, see [Shh for iPad](ipad/README.md).
+
 ## Install
 
 1. Run `Shh-Setup-0.2.0.exe` and accept the administrator prompt. The file isn't code-signed yet, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
