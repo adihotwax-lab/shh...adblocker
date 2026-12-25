@@ -71,8 +71,16 @@ const state = text => until(async () => await ui(`document.getElementById('state
   await press('Resume');
   check('resume blocks again', await state('Blocking ads') && blocked('adservice.google.com'), lookup('adservice.google.com'));
 
-  adb('install', '-r', apk);
-  check('blocking comes back after an update', await until(() => /tun\d/.test(sh('ip addr show')) && blocked('stats.g.doubleclick.net')), lookup('stats.g.doubleclick.net'));
+  // A new name each time, because Android remembers answers.
+  const names = ['stats.g.doubleclick.net', 'cm.g.doubleclick.net', 'pubads.g.doubleclick.net', 'ad.doubleclick.net'];
+  for (const name of names) {
+    adb('install', '-r', apk);
+    const t = Date.now(), secs = () => ((Date.now() - t) / 1000).toFixed(1) + 's';
+    const up = await until(() => /tun\d/.test(sh('ip addr show'))) && secs();
+    const back = up && await until(() => blocked(name), 10);
+    console.log('TIME  VPN up after', up, 'blocked after', secs());
+    check('blocking comes back after an update', back, lookup(name) + '\n' + sh(`date; ip addr show | grep tun; pidof ${id}; dumpsys activity broadcasts | grep -B2 -A12 -i 'MY_PACKAGE_REPLACED' | head -60; dumpsys activity services ${id} | head -40; logcat -d | grep -iE 'shh|vpn' | tail -40; true`));
+  }
 
   sh(`am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Me at the zoo https://youtu.be/jNQXAC9IVRw?si=x' -n ${id}/.YouTubeActivity`);
   await sleep(4000);

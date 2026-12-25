@@ -107,6 +107,7 @@ public class BlockerService extends VpnService {
             core.start(fd.detachFd());
             lockdown = Build.VERSION.SDK_INT >= 29 && isLockdownEnabled();
             running = true;
+            Log.i(TAG, "blocking is on");
         } catch (Exception e) {
             Log.e(TAG, "could not start", e);
             shutDown();
@@ -122,6 +123,7 @@ public class BlockerService extends VpnService {
                 Log.e(TAG, "could not stop", e);
             }
             running = false;
+            Log.i(TAG, "blocking is off");
             if (lastStart != upTo) return; // turned on again in the meantime
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
