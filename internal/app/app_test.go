@@ -108,3 +108,21 @@ func TestRecord(t *testing.T) {
 		t.Errorf("total %d top %v", s.Total, s.Top[0])
 	}
 }
+
+func TestLeaveAlone(t *testing.T) {
+	a := newApp(t, t.TempDir())
+	const tracker = "hb-analytics.hotstar.com"
+	if !a.set.Load().Blocks(tracker) {
+		t.Fatal("the lists no longer block this name, so the test proves nothing")
+	}
+	if blocked, final := a.Blocks(tracker); blocked || !final {
+		t.Error("a JioHotstar name is still blocked")
+	}
+	if blocks(a, "nothotstar.com") || !blocks(a, "ad.doubleclick.net") {
+		t.Error("the exception reaches too far")
+	}
+	a.SetRule("hotstar.com", "block")
+	if !blocks(a, tracker) {
+		t.Error("the user's own rule must win")
+	}
+}

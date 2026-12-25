@@ -38,6 +38,19 @@ var defaultLists = []string{
 	"https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
 }
 
+// leaveAlone holds sites that are never blocked, including their subdomains,
+// unless the user blocks them. JioHotstar users report accounts being locked
+// for a day after ad blocking, so even its trackers get through:
+// https://github.com/uBlockOrigin/uAssets/issues/35246
+var leaveAlone = map[string]bool{
+	"hotstar.com":              true,
+	"jiohotstar.com":           true,
+	"hotstarext.com":           true,
+	"hotstar.pubnub.net":       true,
+	"hotstar.worldgravity.com": true,
+	"cws-hotstar.conviva.com":  true,
+}
+
 type Settings struct {
 	Enabled bool     `json:"enabled"`
 	Lists   []string `json:"lists"`
@@ -278,6 +291,11 @@ func (a *App) Blocks(name string) (blocked, final bool) {
 	a.mu.Unlock()
 	if off {
 		return false, true
+	}
+	for d := name; d != ""; d = blocklist.Parent(d) {
+		if leaveAlone[d] {
+			return false, true
+		}
 	}
 	return a.set.Load().Blocks(name), false
 }
