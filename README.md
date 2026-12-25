@@ -2,7 +2,7 @@
 
 An ad and tracker blocker for a whole Windows laptop. It covers every browser and every app, and an included add-on also removes YouTube ads.
 
-For an iPad, see [Shh for iPad](ipad/README.md).
+For a phone or tablet, see [Shh for Android](android/README.md) or [Shh for iPad](ipad/README.md).
 
 ## Install
 

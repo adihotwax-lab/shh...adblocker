@@ -76,7 +76,7 @@ func (r *Resolver) Listen(addr string) (stop func(), err error) {
 }
 
 func (r *Resolver) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
-	resp := r.answer(req)
+	resp := r.Answer(req)
 	if _, ok := w.RemoteAddr().(*net.UDPAddr); ok {
 		size := dns.MinMsgSize
 		if o := req.IsEdns0(); o != nil {
@@ -87,7 +87,8 @@ func (r *Resolver) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
 	w.WriteMsg(resp)
 }
 
-func (r *Resolver) answer(req *dns.Msg) *dns.Msg {
+// Answer returns the reply to one lookup.
+func (r *Resolver) Answer(req *dns.Msg) *dns.Msg {
 	if req.Opcode != dns.OpcodeQuery || len(req.Question) != 1 {
 		return new(dns.Msg).SetRcode(req, dns.RcodeNotImplemented)
 	}

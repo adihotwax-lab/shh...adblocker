@@ -1,0 +1,84 @@
+name: Android
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # Maven Central turns away busy build machines, so don't ask it every time.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches
+          key: gradle-${{ hashFiles('android/**/*.gradle') }}
+      - run: go vet ./mobile && go test ./mobile
+      - name: Build
+        run: ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME JAVA_HOME=$JAVA_HOME_21_X64 ./android/build.sh lintDebug assembleDebug assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release-unsigned
+          path: android/app/build/outputs/apk/release/*.apk
+  emulator:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-debug
+          path: dist
+      - name: Let the emulator use hardware acceleration
+        run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          script: node test/android.js dist/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screens-${{ matrix.api }}
+          path: dist/android-screens
+  # Leaves the tested app and its screenshots in a draft release, which only
+  # people with write access can see. It becomes a real one once it is signed.
+  draft:
+    needs: emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency: android-draft
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+      - run: |
+          mkdir out
+          cp files/android-release-unsigned/*.apk out/
+          for api in 29 36; do for f in files/android-screens-$api/*.png; do cp "$f" "out/$api-$(basename "$f")"; done; done
+          gh release delete android-candidate --yes || true
+          gh release create android-candidate --draft --target "$GITHUB_SHA" --title "Shh for Android, unsigned" --notes "Built from $GITHUB_SHA" out/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

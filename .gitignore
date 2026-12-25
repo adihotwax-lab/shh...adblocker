@@ -2,3 +2,9 @@ dist/
 node_modules/
 shh-data/
 *.exe
+android/.gradle/
+android/build/
+android/app/build/
+android/app/libs/
+*.apk
+*.keystore
