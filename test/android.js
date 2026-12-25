@@ -79,7 +79,6 @@ const state = text => until(async () => await ui(`document.getElementById('state
   console.log('TIME ', Math.round((Date.now() - t) / 1000) + 's');
 
   sh(`am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Me at the zoo https://youtu.be/jNQXAC9IVRw?si=x' -n ${id}/.YouTubeActivity`);
-
   if (sdk < 33) { // this emulator's web viewer is from 2019
     check('an old web viewer gets an explanation', await until(() => /too old/.test(screen()), 10), screen());
   } else {
@@ -102,7 +101,7 @@ const state = text => until(async () => await ui(`document.getElementById('state
 const log = adb('logcat', '-d');
   check('no crashes', !/FATAL EXCEPTION[^\n]*\n[^\n]*shh\.adblocker|>>> shh\.adblocker <<<| (panic|fatal error): /.test(log), log.split('\n').filter(l => /AndroidRuntime|DEBUG|Go /.test(l)).join('\n').slice(-3000));
 })().catch(e => { console.error(e); failed++ }).finally(() => {
-  try { shot('5-end'); console.log(adb('logcat', '-d', '-s', 'Shh:*').slice(-3000)) } catch {}
+  try { shot('5-end'); console.log(adb('logcat', '-d', '-s', 'Shh:*').slice(-3000)); if (failed) console.log(adb('logcat', '-b', 'crash', '-d').slice(-8000), sh('logcat -d | grep -iE "watchdog|system_server|zygote|lowmemory|died|>>> " | tail -40 || true')) } catch {}
   console.log(failed ? failed + ' checks failed' : 'All checks passed');
   process.exit(failed ? 1 : 0);
 });
