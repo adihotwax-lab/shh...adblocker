@@ -60,3 +60,25 @@ jobs:
         with:
           name: android-screens-${{ matrix.api }}
           path: dist/android-screens
+  # Leaves the tested app and its screenshots in a draft release, which only
+  # people with write access can see. It becomes a real one once it is signed.
+  draft:
+    needs: emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency: android-draft
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+      - run: |
+          mkdir out
+          cp files/android-release-unsigned/*.apk out/
+          for api in 29 36; do for f in files/android-screens-$api/*.png; do cp "$f" "out/$api-$(basename "$f")"; done; done
+          gh release delete android-candidate --yes || true
+          gh release create android-candidate --draft --target "$GITHUB_SHA" --title "Shh for Android, unsigned" --notes "Built from $GITHUB_SHA" out/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
