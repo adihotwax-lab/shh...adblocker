@@ -9,9 +9,11 @@ iPadOS doesn't run the Windows app, so the iPad uses two pieces. Neither needs a
 
 ## Install the profile
 
-1. On the iPad, open `Shh-iPad.mobileconfig` on GitHub in Safari and use the **Download raw file** button.
-2. Open the **Files** app, then **Downloads**, and tap the file.
-3. Open **Settings**, tap **Profile Downloaded** and choose **Install**. It says "Not Signed" because it has no paid certificate.
+1. On the iPad, open [this install link](https://github.com/adihotwax-lab/shh...adblocker/raw/main/ipad/Shh-iPad.mobileconfig) in the Safari app. Other browsers, and pages opened inside another app, may only show or save the file.
+2. Tap **Allow** when Safari says the website wants to download a configuration profile.
+3. Straight away, open **Settings**, tap **Profile Downloaded** and choose **Install**. iPadOS warns that it can't verify who signed the profile, because it has no paid certificate.
+
+Opening a saved copy from the Files app shows its text instead of installing it.
 
 To turn it off, remove **Shh ad blocker** under **Settings > General > VPN & Device Management**.
 
@@ -31,3 +33,7 @@ To turn it off, remove **Shh ad blocker** under **Settings > General > VPN & Dev
 - On iPadOS 26 and later, the iPad uses its normal DNS if Control D can't be reached, so ads can briefly return.
 
 Apple marks this kind of profile as deprecated from iPadOS 27 but still lists it as supported there. A later iPadOS may need the newer format.
+
+## Changing the profile
+
+Edit `profile.xml`, then run `ipad/sign.sh` to rebuild `Shh-iPad.mobileconfig`. Remove the old profile from the iPad before installing the new one, because each build is signed with a new certificate.
