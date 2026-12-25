@@ -45,6 +45,7 @@ public class BlockerService extends VpnService {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private ConnectivityManager networks;
     private ConnectivityManager.NetworkCallback callback;
+    private volatile int lastStart;
 
     static void start(Context c) {
         c.startForegroundService(new Intent(c, BlockerService.class));
@@ -70,6 +71,7 @@ public class BlockerService extends VpnService {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        lastStart = startId;
         if (intent != null && STOP.equals(intent.getAction())) {
             ((App) getApplication()).setWanted(false);
             shutDown();
@@ -112,6 +114,7 @@ public class BlockerService extends VpnService {
     }
 
     private void shutDown() {
+        int upTo = lastStart;
         worker.execute(() -> {
             try {
                 ((App) getApplication()).core().stop();
@@ -119,6 +122,7 @@ public class BlockerService extends VpnService {
                 Log.e(TAG, "could not stop", e);
             }
             running = false;
+            if (lastStart != upTo) return; // turned on again in the meantime
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
         });

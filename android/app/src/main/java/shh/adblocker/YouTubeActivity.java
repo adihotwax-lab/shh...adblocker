@@ -91,7 +91,12 @@ public class YouTubeActivity extends Activity {
         Matcher m = Pattern.compile("https://\\S+").matcher(text == null ? "" : text);
         while (m.find()) {
             Uri u = Uri.parse(m.group());
-            if (isYouTube(u)) return u.toString();
+            if (!isYouTube(u)) continue;
+            if (!"youtu.be".equals(u.getHost())) return u.toString();
+            // Skip the redirect that a short link would take.
+            Uri.Builder video = Uri.parse(HOME + "watch").buildUpon().appendQueryParameter("v", u.getLastPathSegment());
+            if (u.getQueryParameter("t") != null) video.appendQueryParameter("t", u.getQueryParameter("t"));
+            return video.build().toString();
         }
         return fallback;
     }
