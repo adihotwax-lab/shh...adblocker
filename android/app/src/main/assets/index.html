@@ -78,7 +78,7 @@ const clock = t => new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: 
 let last, shown = 8, next = 0;
 const waiting = new Map();
 
-const act = (action, a = '', b = '') => new Promise(r => { waiting.set(++next, r); android.act(next, action, String(a), b) });
+const act = (action, a = '', b = '') => new Promise(r => { waiting.set(++next, r); shhApp.act(next, action, String(a), b) });
 function done(id, error, status) {
   if (error) $('msg').textContent = error;
   if (status) show(status);
@@ -88,7 +88,7 @@ function done(id, error, status) {
 const user = (...args) => { $('msg').textContent = ''; return act(...args) };
 const btn = (text, fn, cls = '') => el('button', {type: 'button', textContent: text, className: cls, onclick: fn});
 // Turning on or off takes a moment, so look again soon.
-const go = where => { android.go(where); for (const ms of [300, 800, 1500, 3000]) setTimeout(() => act('status'), ms) };
+const go = where => { shhApp.go(where); for (const ms of [300, 800, 1500, 3000]) setTimeout(() => act('status'), ms) };
 
 function show(s) {
   last = s;

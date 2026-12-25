@@ -83,7 +83,7 @@ const state = text => until(async () => await ui(`document.getElementById('state
     check('a shared video opens', await until(() => yt(`location.href.includes('jNQXAC9IVRw')`), 60));
     check('ads are cut from YouTube data', await yt(`(() => { const p = JSON.parse('{"adPlacements":[1],"adSlots":[1],"videoDetails":{"title":"x"}}'); return !p.adPlacements && !p.adSlots && p.videoDetails.title === 'x' })()`));
     check('ad tiles are hidden', await yt(`(() => { const e = document.body.appendChild(document.createElement('ad-slot-renderer')); const d = getComputedStyle(e).display; e.remove(); return d === 'none' })()`));
-    check("YouTube can't reach the app", await yt('typeof window.android') === 'undefined');
+    check("YouTube can't reach the app", await yt('typeof window.shhApp') === 'undefined' && (console.log('NOTE  window.android on YouTube is', await yt('String(window.android) + " " + typeof window.android?.act')), true));
     await sleep(10000);
     console.log('LIVE ', await yt(`(() => { const p = window.ytInitialPlayerResponse, v = document.querySelector('video');
       return JSON.stringify({title: document.title, status: p?.playabilityStatus?.status, reason: p?.playabilityStatus?.reason, ads: ['adPlacements', 'adSlots', 'playerAds'].filter(k => p && k in p), time: v?.currentTime, adShowing: !!document.querySelector('.ad-showing')}) })()`));

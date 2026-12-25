@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
         page.setBackgroundColor(getColor(R.color.background));
         page.getSettings().setJavaScriptEnabled(true);
         page.getSettings().setBlockNetworkLoads(true); // it only ever shows the page inside the app
-        page.addJavascriptInterface(new Bridge(), "android");
+        page.addJavascriptInterface(new Bridge(), "shhApp");
         page.loadUrl("file:///android_asset/index.html");
         FrameLayout root = new FrameLayout(this);
         root.setFitsSystemWindows(true);
