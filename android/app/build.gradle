@@ -1,0 +1,33 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'shh.adblocker'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'shh.adblocker'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 300
+        versionName = '0.3.0'
+    }
+    buildTypes {
+        // Signed by hand after CI has built it, see android/README.md.
+        release { ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' } }
+        debug { ndk { abiFilters 'x86_64' } }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    // The YouTube screen runs the same scripts as the browser add-on.
+    sourceSets.main.assets.srcDir '../../internal/addon/extension'
+    androidResources { ignoreAssetsPattern = 'manifest.json:background.js:icon.png' }
+}
+
+dependencies {
+    implementation files('libs/core.aar') // made by build.sh
+    implementation 'androidx.webkit:webkit:1.14.0'
+}

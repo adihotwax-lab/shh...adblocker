@@ -67,7 +67,7 @@ func upstream(w dns.ResponseWriter, q *dns.Msg) {
 
 func ask(t *testing.T, r *Resolver, name string, typ uint16) *dns.Msg {
 	t.Helper()
-	return r.answer(new(dns.Msg).SetQuestion(name, typ))
+	return r.Answer(new(dns.Msg).SetQuestion(name, typ))
 }
 
 func TestAnswers(t *testing.T) {

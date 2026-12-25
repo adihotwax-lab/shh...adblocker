@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shh</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f2;--card:#fff;--ink:#1b211d;--dim:#5d675f;--line:#dfe3dc;--on:#1f7a4d;--off:#a8480f;--onink:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#141815;--card:#1d231f;--ink:#e9eee9;--dim:#9aa69d;--line:#303832;--on:#58c48c;--off:#f0935a;--onink:#0f1511}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 48px;display:grid;gap:14px}
+h1{font-size:26px;line-height:1.2;margin:0;font-weight:600}
+h2{font-size:16px;margin:0;font-weight:600}
+p{margin:4px 0 0;color:var(--dim)}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;min-width:0}
+.hero{border-left:6px solid var(--on)}.hero.off{border-left-color:var(--off)}
+.row{display:flex;gap:8px;margin-top:14px}.row button{flex:1}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;background:transparent;min-height:48px;padding:8px 14px}
+button:active{border-color:var(--dim)}button:disabled{opacity:.6}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+button.main{background:var(--on);border-color:var(--on);color:var(--onink);font-weight:600}
+.wide{width:100%;margin-top:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stats b{display:block;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.stats span{color:var(--dim);font-size:14px}
+ul{list-style:none;margin:10px 0 0;padding:0}
+li{display:flex;gap:12px;align-items:center;padding:6px 0;border-top:1px solid var(--line);min-height:48px}
+li:first-child{border-top:0}
+li .n{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.c{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
+li .n .c{display:block}
+.bad{color:var(--off)}
+.warn{border-color:var(--off)}
+form input{width:100%;margin-top:12px}
+summary{font-weight:600;min-height:28px}
+label{display:flex;gap:10px;align-items:center;min-height:48px;margin-top:6px}label input{min-height:0;width:20px;height:20px;accent-color:var(--on)}
+[hidden]{display:none!important}
+</style>
+<main>
+  <section class="hero off" id="hero">
+    <h1 id="state">Loading</h1><p id="detail"></p>
+    <div class="row" id="switch"></div>
+  </section>
+  <section class="warn" id="private" hidden><h2>Private DNS is skipping Shh</h2>
+    <p>Your phone sends its lookups to <b id="provider"></b> instead. Open network settings, find Private DNS and set it to Automatic or Off.</p>
+    <button class="wide" data-go="network">Open network settings</button></section>
+  <section class="warn" id="lockdown" hidden><h2>Android is blocking your internet</h2>
+    <p>"Block connections without VPN" is on for Shh. Shh only handles lookups, so everything else gets cut off. Turn that setting off.</p>
+    <button class="wide" data-go="vpn">Open VPN settings</button></section>
+  <section class="stats" id="stats"></section>
+  <section><h2>YouTube without ads</h2>
+    <p>Shh can't remove ads inside the YouTube app. Watch here instead, or in the YouTube app choose Share, then Shh.</p>
+    <button class="wide main" data-go="youtube">Open YouTube</button></section>
+  <section><h2>Recent lookups</h2>
+    <p>If an app or site stops working, open it, come back and allow the name blocked here.</p>
+    <label><input type="checkbox" id="only" checked> Blocked only</label>
+    <ul id="log"></ul><button class="wide" id="more" hidden>Show more</button></section>
+  <section><details><summary>Your rules</summary>
+    <form id="rule"><input id="domain" placeholder="example.com" aria-label="Domain" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url">
+      <div class="row"><button value="allow">Always allow</button><button value="block">Always block</button></div></form>
+    <ul id="rules"></ul></details></section>
+  <section><details><summary>Most blocked</summary><ul id="top"></ul></details></section>
+  <section><details><summary>If Shh turns itself off</summary>
+    <p>Some phones close apps to save battery. Open VPN settings, tap the gear next to Shh and turn on Always-on VPN. Leave "Block connections without VPN" off.</p>
+    <button class="wide" data-go="vpn">Open VPN settings</button></details></section>
+  <section><h2>Blocklists</h2><p id="lists"></p><button class="wide" id="update">Update now</button></section>
+  <p id="msg" class="bad" role="alert"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id), num = n => n.toLocaleString();
+// Domain names come from the network, so they are only ever set as text.
+function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+function fill(id, items, empty) { $(id).replaceChildren(...(items.length ? items : [el('li', {className: 'c', textContent: empty})])) }
+const clock = t => new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+let last, shown = 8, next = 0;
+const waiting = new Map();
+
+const act = (action, a = '', b = '') => new Promise(r => { waiting.set(++next, r); android.act(next, action, String(a), b) });
+function done(id, error, status) {
+  if (error) $('msg').textContent = error;
+  if (status) show(status);
+  waiting.get(id)?.(!error); waiting.delete(id);
+}
+const user = (...args) => { $('msg').textContent = ''; return act(...args) };
+const btn = (text, fn, cls = '') => el('button', {type: 'button', textContent: text, className: cls, onclick: fn});
+// Turning on or off takes a moment, so look again soon.
+const go = where => { android.go(where); for (const ms of [300, 800, 1500, 3000]) setTimeout(() => act('status'), ms) };
+
+function show(s) {
+  last = s;
+  const mode = !s.running ? 'off' : s.pausedUntil ? 'paused' : 'on', leak = s.running && (s.privateDns || s.lockdown);
+  $('hero').classList.toggle('off', mode !== 'on' || !!leak);
+  $('state').textContent = {off: 'Blocking is off', paused: 'Blocking is paused', on: leak ? 'Needs attention' : 'Blocking ads'}[mode];
+  $('detail').textContent = {
+    off: 'Turn it on to block ads in your apps and browsers. Android will ask to set up a VPN. Shh uses it only for lookups on this phone.',
+    paused: 'Starts again at ' + clock(s.pausedUntil) + '.', on: leak ? 'See below.' : 'All apps and browsers on this phone are covered.'}[mode];
+  if ($('switch').dataset.mode !== mode) {
+    $('switch').dataset.mode = mode;
+    $('switch').replaceChildren(...(mode === 'off' ? [btn('Turn on', () => go('on'), 'main')] : mode === 'paused' ?
+      [btn('Resume', () => user('pause', 0), 'main'), btn('Turn off', () => go('off'))] :
+      [btn('Pause 5 min', () => user('pause', 5)), btn('Turn off', () => go('off'))]));
+  }
+  $('private').hidden = !s.running || !s.privateDns; $('provider').textContent = s.privateDns || '';
+  $('lockdown').hidden = !s.running || !s.lockdown;
+  const stat = (v, label) => el('div', {}, el('b', {textContent: v}), el('span', {textContent: label}));
+  $('stats').replaceChildren(stat(num(s.blocked), 'blocked'), stat(num(s.total), 'lookups'), stat(num(s.rules), 'names on lists'));
+  fill('top', s.top.map(t => el('li', {}, el('span', {className: 'n', textContent: t.name}), el('span', {className: 'c', textContent: num(t.count)}))), 'Nothing blocked yet.');
+  fill('rules', [...s.allow.map(d => [d, 'Always allowed']), ...s.block.map(d => [d, 'Always blocked'])].map(([d, k]) => el('li', {},
+    el('span', {className: 'n'}, d, el('span', {className: 'c', textContent: k})), btn('Remove', () => user('rule', d, 'remove')))), 'No rules of your own yet.');
+  $('lists').textContent = (s.listsUpdated ? 'Updated ' + new Date(s.listsUpdated).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'}) : 'Using the list that came with Shh') + '. Refreshes daily. Version ' + s.version + '.' + (s.listError ? ' The last update failed.' : '');
+  drawLog();
+}
+let drawn;
+function drawLog() {
+  if (!last) return;
+  const all = last.recent.filter(q => q.blocked || !$('only').checked), list = all.slice(0, shown);
+  $('more').hidden = all.length <= shown;
+  // Redrawing under a finger would lose the tap.
+  const key = JSON.stringify([list, last.allow, last.block]);
+  if (key === drawn) return;
+  drawn = key;
+  fill('log', list.map(q => {
+    const action = q.blocked ? 'allow' : 'block', set = last[action].includes(q.name);
+    return el('li', {}, el('span', {className: 'n'}, q.name, el('span', {className: 'c', textContent: (q.blocked ? 'Blocked ' : 'Allowed ') + clock(q.time)})),
+      set ? el('span', {className: 'c', textContent: q.blocked ? 'Now allowed' : 'Now blocked'}) : btn(q.blocked ? 'Allow' : 'Block', () => user('rule', q.name, action)));
+  }), $('only').checked ? 'Nothing blocked yet.' : 'No lookups yet.');
+}
+$('only').onchange = drawLog;
+$('more').onclick = () => { shown += 30; drawLog() };
+$('rule').onsubmit = async e => { e.preventDefault(); if (await user('rule', $('domain').value, e.submitter?.value || 'allow')) $('domain').value = '' };
+$('update').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = 'Updating'; await user('update'); b.disabled = false; b.textContent = 'Update now' };
+for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => go(b.dataset.go);
+document.addEventListener('visibilitychange', () => document.hidden || act('status'));
+setInterval(() => document.hidden || act('status'), 3000);
+act('status');
+</script>
