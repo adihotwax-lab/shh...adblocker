@@ -13,6 +13,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # Maven Central turns away busy build machines, so don't ask it every time.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches
+          key: gradle-${{ hashFiles('android/**/*.gradle') }}
       - run: go vet ./mobile && go test ./mobile
       - name: Build
         run: ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME JAVA_HOME=$JAVA_HOME_21_X64 ./android/build.sh lintDebug assembleDebug assembleRelease
